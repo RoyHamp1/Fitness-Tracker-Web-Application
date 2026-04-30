@@ -1,0 +1,4 @@
+backend/.env
+backend/data/db.json
+node_modules/
+dist/
