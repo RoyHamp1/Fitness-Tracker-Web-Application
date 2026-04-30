@@ -4,20 +4,30 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const dataDirectory = path.resolve(__dirname, "../data");
+const isVercel = Boolean(process.env.VERCEL);
+const dataDirectory = isVercel ? "/tmp/fitness-tracker-data" : path.resolve(__dirname, "../data");
 const dataFilePath = path.join(dataDirectory, "db.json");
+let canPersistToFile = true;
 
 function ensureDataFile() {
-  if (!existsSync(dataDirectory)) {
-    mkdirSync(dataDirectory, { recursive: true });
+  if (!canPersistToFile) {
+    return;
   }
 
-  if (!existsSync(dataFilePath)) {
-    writeFileSync(
-      dataFilePath,
-      JSON.stringify({ users: [], workouts: [], goals: [] }, null, 2),
-      "utf-8"
-    );
+  try {
+    if (!existsSync(dataDirectory)) {
+      mkdirSync(dataDirectory, { recursive: true });
+    }
+
+    if (!existsSync(dataFilePath)) {
+      writeFileSync(
+        dataFilePath,
+        JSON.stringify({ users: [], workouts: [], goals: [] }, null, 2),
+        "utf-8"
+      );
+    }
+  } catch {
+    canPersistToFile = false;
   }
 }
 
@@ -40,8 +50,15 @@ function loadDb() {
 export const db = loadDb();
 
 export function persistDb() {
+  if (!canPersistToFile) {
+    return;
+  }
   ensureDataFile();
-  writeFileSync(dataFilePath, JSON.stringify(db, null, 2), "utf-8");
+  try {
+    writeFileSync(dataFilePath, JSON.stringify(db, null, 2), "utf-8");
+  } catch {
+    canPersistToFile = false;
+  }
 }
 
 export function getUserByEmail(email) {
