@@ -265,6 +265,10 @@ app.post("/ai/prefill", requireAuth, async (_req, res) => {
   }
 });
 
-app.listen(port, () => {
-  console.log(`Fitness Tracker API running on http://localhost:${port}`);
-});
+if (process.env.NODE_ENV !== "production") {
+  app.listen(port, () => {
+    console.log(`Fitness Tracker API running on http://localhost:${port}`);
+  });
+}
+
+export default app;

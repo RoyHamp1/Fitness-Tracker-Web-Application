@@ -15,7 +15,7 @@ import {
 } from "recharts";
 import "./App.css";
 
-const API_BASE_URL = "http://localhost:4000";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000";
 const WORKOUT_TYPES = [
   "Running",
   "Walking",
@@ -164,6 +164,14 @@ function buildGoalReason(goalTitle) {
     return "Reducing stress supports better recovery, sleep, and workout adherence.";
   }
   return "This goal supports steady progress and helps keep your training focused.";
+}
+
+function toLocalDateKey(dateInput) {
+  const date = new Date(dateInput);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function AuthSection({ onAuthSuccess, loading, setLoading }) {
@@ -728,26 +736,30 @@ function Dashboard({ token, userName, onLogout, theme, onToggleTheme }) {
   );
 
   const hasWorkoutToday = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    return workouts.some((workout) => workout.date === today);
+    const today = toLocalDateKey(new Date());
+    return workouts.some((workout) => String(workout.date || "").slice(0, 10) === today);
   }, [workouts]);
 
   const currentStreak = useMemo(() => {
-    const workoutDates = new Set(workouts.map((workout) => workout.date));
-    let streak = 0;
-    const cursor = new Date();
+    const workoutDates = new Set(workouts.map((workout) => String(workout.date || "").slice(0, 10)));
+    if (!workoutDates.size) {
+      return 0;
+    }
 
-    while (true) {
-      const dateKey = cursor.toISOString().slice(0, 10);
-      if (!workoutDates.has(dateKey)) {
-        break;
-      }
-      streak += 1;
+    // Build the streak ending yesterday, then add +1 if today is completed.
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    let cursor = yesterday;
+    let streakBeforeToday = 0;
+
+    while (workoutDates.has(toLocalDateKey(cursor))) {
+      streakBeforeToday += 1;
+      cursor = new Date(cursor);
       cursor.setDate(cursor.getDate() - 1);
     }
 
-    return streak;
-  }, [workouts]);
+    return hasWorkoutToday ? streakBeforeToday + 1 : streakBeforeToday;
+  }, [workouts, hasWorkoutToday]);
 
   const goalChartData = useMemo(() => {
     const completed = goals.filter((item) => item.completed).length;
@@ -951,9 +963,9 @@ function Dashboard({ token, userName, onLogout, theme, onToggleTheme }) {
             title={
               hasWorkoutToday
                 ? `Workout streak active: ${currentStreak} day(s).`
-                : "No workout logged today. Streak is 0."
+                : `No workout logged today. Current streak: ${currentStreak} day(s).`
             }
-            aria-label={hasWorkoutToday ? "Workout streak active" : "No workout streak today"}
+            aria-label={hasWorkoutToday ? "Workout completed today" : "No workout completed today"}
           >
             <FaFire />
             <span>{currentStreak}</span>
